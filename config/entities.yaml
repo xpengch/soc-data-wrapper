@@ -1,0 +1,302 @@
+# SoC Entity Definition and Extraction Rules
+# This file defines patterns for extracting SoC-specific entities
+
+entity_types:
+  # IP Core Modules
+  ip_core:
+    description: "IP核模块，如CPU、GPU、NPU等"
+    priority: 1
+    neo4j_label: "IPCore"
+    patterns:
+      - "\\b(CPU|GPU|NPU|DSP|VPU|TPU|DMA|UART|SPI|I2C|GPIO|USB|PCIe|Ethernet|MAC|PHY|DDR|SRAM|Flash|Timer|Watchdog|RTC)\\b"
+      - "\\b[A-Z]{2,}_(CORE|MODULE|IP|CTRL|CONTROLLER|ENGINE|UNIT|BLOCK)\\b"
+      - "\\b[A-Z]+_DMA\\b"
+      - "\\b[A-Z]+_(UART|SPI|I2C|GPIO)\\b"
+    examples: ["CPU0", "NPU_CORE", "DMA_CTRL", "UART0", "DDR_CTRL", "NPU_ENGINE"]
+    attributes:
+      - name: base_address
+        pattern: "(?:基地址|base.?address|@)\\s*[:=]?\\s*(0x[0-9A-Fa-f]+)"
+      - name: description
+        pattern: "(?:描述|description)\\s*[:=]?\\s*([^\\n]+)"
+
+  # Registers
+  register:
+    description: "寄存器"
+    priority: 2
+    neo4j_label: "Register"
+    patterns:
+      - "\\b[A-Z_]+_(REG|REGISTER)\\b"
+      - "\\b[A-Z_]+_(CR|SR|DR|IR|TDR|RDR|FR|AR)\\b"  # Control/Status/Data/Input/Output/Flag/Address
+      - "\\b[A-Z_]+_CFG\\b"
+      - "\\b[A-Z_]+_CONF\\b"
+    examples: ["CTRL_REG", "STATUS_REG", "CONFIG_REG", "INT_CR", "DATA_DR"]
+    attributes:
+      - name: address
+        pattern: "(?:地址|address|offset)\\s*[:=]?\\s*(0x[0-9A-Fa-f]+)"
+      - name: width
+        pattern: "(?:宽度|width)\\s*[:=]?\\s*(\\d+)\\s*(?:bit|位|b)?"
+      - name: access
+        pattern: "(?:访问权限|access)\\s*[:=]?\\s*(R/W|RO|WO|RW|读写|只读|只写)"
+      - name: reset_value
+        pattern: "(?:复位值|默认值|default|reset)\\s*[:=]?\\s*(0x[0-9A-Fa-f]+)"
+
+  # Bus Interfaces
+  bus:
+    description: "总线接口"
+    priority: 3
+    neo4j_label: "Bus"
+    patterns:
+      - "\\b(AXI|APB|AHB|OCP|PCIe| fabrics?)\\b"
+      - "\\b[A-Z]+_(BUS|INTERFACE|PORT|CHANNEL)\\b"
+      - "\\bAXI[0-9]*(_\\w+)?\\b"
+      - "\\bAPB[0-9]*(_\\w+)?\\b"
+    examples: ["AXI", "APB", "AHB_BUS", "PCIe", "AXI4", "DMA_CHANNEL"]
+    attributes:
+      - name: width
+        pattern: "(?:位宽|width|data.?width)\\s*[:=]?\\s*(\\d+)\\s*(?:bit|位)?"
+      - name: frequency
+        pattern: "(?:频率|frequency|clock)\\s*[:=]?\\s*(\\d+(?:\\.\\d+)?\\s*(?:GHz|MHz|KHz|Hz))"
+
+  # Interrupts
+  interrupt:
+    description: "中断"
+    priority: 4
+    neo4j_label: "Interrupt"
+    patterns:
+      - "\\b(IRQ|FIQ|INT|INTERRUPT)[_\\d]+\\b"
+      - "\\b[A-Z]+_INT\\b"
+      - "\\b[A-Z]+_IRQ\\b"
+      - "\\b[A-Z]+_VECTOR\\b"
+    examples: ["IRQ_0", "IRQ_NPU_DONE", "TIMER0_INT", "DMA_IRQ", "INT_VECTOR_32"]
+    attributes:
+      - name: number
+        pattern: "(?:中断号|IRQ.?#?|interrupt.?number)\\s*[:=]?\\s*(\\d+)"
+      - name: priority
+        pattern: "(?:优先级|priority)\\s*[:=]?\\s*(\\d+)"
+      - name: trigger
+        pattern: "(?:触发方式|trigger)\\s*[:=]?\\s*(上升沿|下降沿|高电平|低电平|rising|falling|high|low|level|edge)"
+
+  # Clock Domains
+  clock:
+    description: "时钟域"
+    priority: 5
+    neo4j_label: "ClockDomain"
+    patterns:
+      - "\\b(CLK|CLOCK|PCLK|HCLK|FCLK|MCLK|SCLK)[_A-Z0-9]*\\b"
+      - "\\b[a-z]+_clk[_a-z0-9]*\\b"
+      - "\\bclock_[a-z0-9_]+\\b"
+    examples: ["CLK_CPU", "HCLK", "PCLK_UART", "sys_clk", "clk_npu"]
+    attributes:
+      - name: frequency
+        pattern: "(?:频率|frequency)\\s*[:=]?\\s*(\\d+(?:\\.\\d+)?\\s*(?:GHz|MHz|KHz|Hz))"
+
+  # Power Domains
+  power:
+    description: "电源域"
+    priority: 6
+    neo4j_label: "PowerDomain"
+    patterns:
+      - "\\b(PD|PWR|POWER|VDD|VCC|VSYS)[_A-Z0-9]+\\b"
+      - "\\b[A-Z]+_POWER\\b"
+      - "\\b[A-Z]+_PD\\b"
+    examples: ["PD_CPU", "PD_NPU", "VDD_CORE", "POWER_TOP", "VCC_1V8"]
+    attributes:
+      - name: voltage
+        pattern: "(?:电压|voltage|VDD)\\s*[:=]?\\s*(\\d+(?:\\.\\d+)?\\s*V)"
+
+  # Memory Addresses
+  address:
+    description: "存储地址"
+    priority: 7
+    neo4j_label: null  # Not stored as separate entity, used as attribute
+    patterns:
+      - "\\b0x[0-9A-Fa-f]+\\b"
+      - "\\b[0-9A-Fa-f]+H\\b"
+    examples: ["0x1000", "0x1FFF_FFFF", "1000H"]
+
+  # Bit Fields (within registers)
+  bitfield:
+    description: "寄存器位域"
+    priority: 8
+    neo4j_label: "BitField"
+    patterns:
+      - "\\b\\[\\s*(\\d+)\\s*:\\s*(\\d+)\\s*\\]\\b"  # [31:0]
+      - "\\bBIT[\\d_]+\\b"
+      - "\\b[A-Z_]+_BIT\\b"
+    examples: ["[31:0]", "BIT0", "ENABLE_BIT", "BIT[7:0]"]
+    attributes:
+      - name: bits
+        pattern: "\\[\\s*(\\d+)\\s*:\\s*(\\d+)\\s*\\]"
+      - name: description
+        pattern: "([^\\n]+)"
+
+# Relationship Extraction Rules
+relationship_types:
+  # IP to Register
+  has_register:
+    description: "IP核包含寄存器"
+    source_types: ["ip_core"]
+    target_types: ["register"]
+    neo4j_rel_type: "HAS_REG"
+    patterns:
+      - "{source}的{target}"
+      - "{target}属于{source}"
+      - "{source}\\.{target}"
+      - "{source} (?:包含|has|contains) {target}"
+
+  # IP to Bus
+  connected_to_bus:
+    description: "IP核连接到总线"
+    source_types: ["ip_core"]
+    target_types: ["bus"]
+    neo4j_rel_type: "CONNECTED_TO"
+    patterns:
+      - "{source}通过{target}连接"
+      - "{source}挂在{target}总线上"
+      - "{source} interface: {target}"
+      - "{source} (?:连接|connected to) {target}"
+
+  # IP to Clock
+  clocked_by:
+    description: "IP核由时钟驱动"
+    source_types: ["ip_core", "register"]
+    target_types: ["clock"]
+    neo4j_rel_type: "CLOCKED_BY"
+    patterns:
+      - "{source}的时钟为{target}"
+      - "{source}工作在{target}"
+      - "{target} clocks {target}"
+      - "{source} clocked by {target}"
+
+  # IP to Power
+  powered_by:
+    description: "IP核由电源域供电"
+    source_types: ["ip_core", "register"]
+    target_types: ["power"]
+    neo4j_rel_type: "POWERED_BY"
+    patterns:
+      - "{source}在{target}域"
+      - "{source}由{target}供电"
+      - "{source} powered by {target}"
+
+  # IP to Interrupt
+  has_interrupt:
+    description: "IP核产生中断"
+    source_types: ["ip_core"]
+    target_types: ["interrupt"]
+    neo4j_rel_type: "HAS_INTERRUPT"
+    patterns:
+      - "{source}触发{target}"
+      - "{target}来自{source}"
+      - "{source}产生{target}"
+      - "{source} (?:触发|triggers|generates) {target}"
+
+  # Register to Address
+  has_address:
+    description: "寄存器地址"
+    source_types: ["register"]
+    target_types: ["address"]
+    neo4j_rel_type: "HAS_ADDRESS"
+    patterns:
+      - "{source}的基地址为{target}"
+      - "{source} @ {target}"
+      - "{target}: {source}"
+      - "{source} address: {target}"
+
+# Text Structure Patterns (for chunking)
+structure_patterns:
+  # Section headers
+  section_headers:
+    - "^\\s*(\\d+\\.?\\s*)+([A-Z][A-Z_]+)\\s*$"  # 1.2 REGISTER DEFINITION
+    - "^\\s*#+\\s*(.+?)\\s*#$"                   # Markdown标题
+    - "^\\s*[一二三四五六七八九十]+[、.．]\\s*(.+?)$"  # 中文编号
+
+  # Table indicators
+  tables:
+    markers:
+      - "|"
+      - "寄存器"
+      - "地址"
+      - "位域"
+      - "复位值"
+      - "访问"
+      - "描述"
+      - "Address"
+      - "Register"
+      - "Bit"
+
+  # Code blocks
+  code_blocks:
+    - "```[\\s\\S]*?```"      # Markdown代码块
+    - "^\\s*(typedef|struct|union|enum)\\s"
+    - "^\\s*(#define|const)\\s+[A-Z_]+\\s"
+    - "^\\s*/\\*.*\\*/\\s*$"   # C风格注释
+
+  # Register definition blocks
+  register_blocks:
+    start_pattern: "\\b(?:Register|REG)\\s+(?:Definition|DEF|MAP)\\b"
+    end_pattern: "^\\s*\\d+\\.\\s+|^[A-Z]{3,}\\s*$"
+    must_contain: ["\\b[A-Z_]+_REG\\b", "\\b0x[0-9A-F]+\\b"]
+
+# Text Cleaning Rules
+cleaning_rules:
+  # Noise patterns to remove
+  noise:
+    - "^\\s*注意：.*"
+    - "^\\s*(Note|WARNING|CAUTION):.*"
+    - "^\\s*TODO.*"
+    - "^\\s*FIXME.*"
+    - "\\[电子垃圾\\].*"
+    - "<!--.*?-->"
+    - "^\\s*-{20,}\\s*"
+    - "^\\s*={20,}\\s*"
+    - "^\\s*_{20,}\\s*"
+    - "\\x0c"  # Form feed
+
+  # Redundant formats to normalize
+  normalization:
+    - pattern: "\\s+"
+      replacement: " "
+    - pattern: "\\r\\n"
+      replacement: "\\n"
+    - pattern: "\\t"
+      replacement: "  "
+    - pattern: "\\[验证\\]"
+      replacement: ""
+
+  # Encoding fixes
+  encoding_fixes:
+    - from: "â€™"
+      to: "'"
+    - from: "â€"
+      to: "\""
+    - from: "Ã—"
+      to: "×"
+    - from: "Ã‡"
+      to: "Ç"
+
+# Chunking Protection Rules
+chunking_protection:
+  # Entities that must not be split
+  protected_entities:
+    - register_definition
+    - table
+    - code_block
+
+  # Protection patterns
+  boundaries:
+    register_definition: "^\\s*[A-Z_]+_REG\\b"
+    table: "^\\|.+\\|$"
+    code_block: "```"
+
+  # Minimum complete units
+  minimum_units:
+    register_definition:
+      - name
+      - address
+      - description
+    table:
+      - header
+      - all_rows
+    code_block:
+      - complete_block

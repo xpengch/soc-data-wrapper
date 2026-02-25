@@ -1,0 +1,143 @@
+# SoC Chip Data Cleaning Tool Configuration
+# This file can be overridden with environment variables
+
+# Database Configuration (shared with consumer system)
+database:
+  postgres:
+    enabled: true
+    host: ${POSTGRES_HOST:-localhost}
+    port: ${POSTGRES_PORT:-5432}
+    database: ${POSTGRES_DB:-soc_knowledge}
+    user: ${POSTGRES_USER:-soc_writer}
+    password: ${POSTGRES_PASSWORD:-password}
+    pool_size: 10
+    pool_timeout: 30
+    # Schema table names (shared with consumer system)
+    tables:
+      chunks: document_chunks
+      embeddings: document_embeddings
+
+  neo4j:
+    enabled: true
+    uri: ${NEO4J_URI:-bolt://localhost:7687}
+    user: ${NEO4J_USER:-neo4j}
+    password: ${NEO4J_PASSWORD:-password}
+    # Database name (Neo4j supports multiple databases)
+    database: ${NEO4J_DATABASE:-neo4j}
+
+# Embedding Model Configuration
+embedding:
+  model_name: ${EMBEDDING_MODEL:-BAAI/bge-m3}
+  device: ${EMBEDDING_DEVICE:-cpu}  # cuda or cpu
+  batch_size: ${EMBEDDING_BATCH_SIZE:-32}
+  max_length: 8192
+  # BGE-M3 produces 1024-dimensional dense vectors
+  dimension: 1024
+  normalize: true
+  # Cache model in memory
+  cache_dir: ${EMBEDDING_CACHE_DIR:-./cache/models}
+
+# Entity Extraction Configuration
+entity_extraction:
+  # Use rule-based extraction (default)
+  enable_rules: true
+  rules_config: config/entities.yaml
+
+  # Optional: LLM-assisted extraction for complex cases
+  enable_llm: false
+  llm_config:
+    provider: ${LLM_PROVIDER:-ollama}  # ollama, openai, or local
+    model: ${LLM_MODEL:-qwen2.5:7b}
+    base_url: ${LLM_BASE_URL:-http://localhost:11434}
+    api_key: ${LLM_API_KEY:-}
+    temperature: 0.1
+    max_tokens: 2048
+
+# Text Processing Configuration
+processing:
+  # Text cleaning
+  cleaning:
+    enable: true
+    remove_extra_whitespace: true
+    normalize_line_endings: true
+    remove_page_numbers: true
+    remove_headers_footers: true
+    encoding_fixes: true
+
+  # Chunking strategy
+  chunking:
+    # Maximum chunk size (characters)
+    max_size: 1000
+    # Minimum chunk size
+    min_size: 100
+    # Overlap between chunks
+    overlap: 100
+    # Chunking strategy: structured, semantic, or hybrid
+    strategy: hybrid
+    # Semantic chunking settings
+    semantic:
+      breakpoint_threshold: 0.6
+      breakpoint_type: percentile
+
+# Document Parsing Configuration
+parsing:
+  # Supported formats
+  formats:
+    - docx    # Word
+    - pptx    # PowerPoint
+    - md      # Markdown
+    - txt     # Plain text
+    - html    # Web pages
+
+  # Parser-specific settings
+  word:
+    extract_tables: true
+    extract_images: true   # 启用图片提取
+    extract_styles: false
+    # VLM配置（用于处理图片）
+    vlm_enabled: ${VLM_ENABLED:-false}
+    vlm_config:
+      provider: ${VLM_PROVIDER:-qwen_vl}  # qwen_vl, gpt4v, claude, glm_vl, doubao_vl
+      api_key: ${VLM_API_KEY:-}
+      base_url: ${VLM_BASE_URL:-}  # 可选，自定义API端点
+      model: ${VLM_MODEL:-}  # 可选，指定模型
+      timeout: 60
+
+  ppt:
+    extract_notes: true
+    extract_slide_text: true
+
+  web:
+    timeout: 20
+    user_agent: "SoC-Data-Wrapper/1.0"
+    max_pages: 100
+
+# ETL Configuration
+etl:
+  # Dry-run mode (no actual database writes)
+  dry_run: ${DRY_RUN:-true}
+  # Batch processing size
+  batch_size: 100
+  # Number of worker processes
+  workers: 4
+  # Progress reporting
+  show_progress: true
+  # Logging
+  log_level: ${LOG_LEVEL:-INFO}
+  log_file: ${LOG_FILE:-logs/etl.log}
+
+# Data Consistency
+consistency:
+  # Use transactions for atomicity
+  use_transactions: true
+  # Auto-increment timestamp on updates
+  auto_timestamp: true
+  # Version tracking
+  enable_versioning: true
+
+# Schema Configuration (shared with consumer system)
+schema:
+  postgres_schema_file: shared/schemas/postgres.sql
+  neo4j_schema_file: shared/schemas/neo4j.cql
+  # Shared schema version (increment on breaking changes)
+  version: "1.0.0"
